@@ -1,0 +1,20 @@
+export const RELEASE_NOTES = [
+ "1. Install BridgeTrainer according to Microsoft store instalation.\n2. Play BridgeTrainer application.",
+ "1. Only Major game can be played (4H or 4S).\n2. Only trump suit is tested for the correct combination.\n3. Opening lead is not according to the bridge rules \n   (unless  height  card from honor sequence).\n4. Defenders are not using the best defence.\n5. Defenders are not using any signaling.",
+ "1. Help Window fix description.\n2. Help Window can be open multiple times.\n3. Show/Hide for east an west hand.\n4. Save/Load indication.",
+ "1. User needs to update High points and pattern after first round only for \n   east and west hand.",
+ "1. User is able to see the last trick by pressing the socore buttom.\n2. Improve validation and user error message.",
+ "1. Defenders first lead include singltone.\n2. Adding Slam and Grand Slamp games;\n3. Fix checking for minimal 5 card major suit insted of 6.\n4. Icon Cahnge.\n5. Fix save option hand.",
+ "1. Add contract window.\n2. Lidding from a single honour, leading 4th. highest\n3. Fixing loading saved game.",
+ "1. Adding competitive bidding from defenders.\n2. Adding game setting option.\n3. Check Estimate Hand Point Count according to the bidding.\n4. Check Estimate Hand Pattern according to the bidding.\n5. Check Estimate Hand Point count according to the lead.",
+ "1. Adding Compettive Bidding weak three.\n2. Adding Compettive Bidding weak four.",
+ "1. Adding Compettive Bidding weak two.\n2. Compettive Bidding from east hand too.\n3. Bug fix - Automatic Reduction of High Points for South.\n4. Removal of Setting Window After Application Launch.",
+ "1. Added Compettive Bidding Double by west.\n2. Added Tool Tip to Setting, Help, Contract and Last trick.\n3. Change of button style.",
+ "1. Added estimation progress.\n2. Added estimation game graph.",
+ "1. Added performance history for 50 games.\n2. Added registration window.\n3. Bridge Trainer Application Now Opens in Full Screen Mode.",
+ "1. Minimal point for game, slam or grand slam.\n2. Improve defenders game: check for ruff, 4 seat palyer check if  high card is needed.\n3. Fix performance graph is stuck after first game.\n4. Allow patter to have . or space too. \n5. Improve defence second hand play low in case partner can take the trik.\n6. Improve defence check for sure triks. \n7. Fix reward in case you win the game.",
+ "1. Added to performnce window contract score and points.\n2. Improve discard.",
+ "1. Added minor game.\n2. Fix contract points in performance window.",
+ "1. Added edit cards.\n2. Leading validation. Check if A and K are in East hand.\n3. Fix Load and Save for Edit mode.",
+ "1. Send mail to BridgeTrainerGame@gmail.com.\n2. Mail subject: BridgeTrainer Bug \u2013 \u201cyour subject \u201c.\n3. Add bug description and how to reproduce it.\n4. Include files in directory C:\\\\Bridge Trainer\\\\"
+];
