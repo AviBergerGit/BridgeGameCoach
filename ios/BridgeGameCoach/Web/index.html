@@ -250,6 +250,22 @@ html,body{line-height:1.15}
 .trow .tw{padding-left:5px;border-left:1px solid #d7ecd7}
 .trow .tw.ns{color:#14561c}
 .trow .tw.ew{color:#8a4b00}
+
+/* A phone layout on a wide screen - an iPad, or a narrow desktop window - is the phone screen itself,
+   centred and scaled up as a whole, so the table keeps its phone proportions instead of leaving a wide
+   empty table with a thin strip of cards in the middle. Kept last so it wins over the .m rules above. */
+#app>.m{max-width:640px;margin-left:auto;margin-right:auto}
+/* Scaled-up screens: the window is drawn at the same scale as the table behind it and centred on the
+   table instead of pinned to the top over the top bar. It is a little wider so it does not read as a
+   phone window on a large screen. placeModal() works out the top offset from the scaled height. */
+html.staged #modal{align-items:flex-start;padding-top:0}
+html.staged #modal .box{transform:scale(var(--msc,1));transform-origin:top center;min-width:220px}
+/* The estimate panel over the table, on a scaled-up screen only. */
+.mbody.panwrap{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.mbody.panwrap>.midlay{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;opacity:.3;pointer-events:none}
+.mbody.panwrap>.midlay>.mid{flex:1 1 auto;min-height:0}
+.mbody.panwrap>.panlay{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;overflow-y:auto}
+.mbody.panwrap>.panlay>.sheet{flex:0 0 auto;margin:0 4px;background:#145019}
 </style>
 </head>
 <body>
@@ -1655,10 +1671,47 @@ html,body{line-height:1.15}
   };
   var needEst = () => !!(started && E.estimatesLocked && !E.timerRunning && !E.finished && !weDone && !estSumsOk() && (E.playerToPlay === "N" || E.playerToPlay === "S"));
   var turnSeat = () => started && E.estimatesLocked && !E.timerRunning && !E.finished && (E.playerToPlay === "N" || E.playerToPlay === "S") ? E.playerToPlay : null;
-  var isM = () => ((document.getElementById("app") || {}).parentElement ? document.getElementById("app").parentElement.clientWidth : window.innerWidth) < 700;
+  var PHONE_MAX = 640;
+  var STAGE_W = 390;
+  var STAGE_H = 844;
+  var touchOnly = () => {
+    try {
+      return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    } catch {
+      return false;
+    }
+  };
+  var appWidth = () => {
+    const a = document.getElementById("app");
+    return (a && a.parentElement ? a.parentElement.clientWidth : window.innerWidth) || window.innerWidth;
+  };
+  var isM = () => touchOnly() || appWidth() < 1180;
+  function stageScale() {
+    const AW = appWidth() || window.innerWidth || STAGE_W;
+    const AH = window.innerHeight || document.documentElement.clientHeight || STAGE_H;
+    const s = Math.min(AW / STAGE_W, AH / STAGE_H);
+    if (s > 1.02) return Math.min(s, 2.6);
+    if (s < 0.995) return s;
+    return 1;
+  }
+  var isScaled = (sc) => sc < 0.999 || sc > 1.001;
   function fitMobile() {
     const m = document.querySelector(".m");
     if (!m) return;
+    const app = document.getElementById("app");
+    const sc = stageScale();
+    if (isScaled(sc)) {
+      if (app) Object.assign(app.style, { display: "flex", justifyContent: "center", alignItems: "flex-start", height: window.innerHeight + "px", overflow: "hidden" });
+      Object.assign(m.style, { width: STAGE_W + "px", height: STAGE_H + "px", minHeight: STAGE_H + "px", transformOrigin: "top center", transform: "scale(" + sc.toFixed(4) + ")" });
+      document.documentElement.style.setProperty("--msc", sc.toFixed(4));
+      document.documentElement.classList.add("staged");
+    } else {
+      if (app) Object.assign(app.style, { display: "", justifyContent: "", alignItems: "", height: "", overflow: "" });
+      document.documentElement.style.setProperty("--msc", "1");
+      document.documentElement.classList.remove("staged");
+      Object.assign(m.style, { width: "", height: "", transform: "none", minHeight: "" });
+      if (window.self !== window.top) m.style.minHeight = window.innerHeight + "px";
+    }
     const H2 = m.clientHeight || window.innerHeight;
     const sw0 = parseFloat(m.style.getPropertyValue("--sw")) || 0;
     if (!H2 || !sw0) return;
@@ -1735,7 +1788,8 @@ html,body{line-height:1.15}
     return `<div class="spread">${cards.map((o) => faceHtml(o.c, "play", `data-play="${d}" data-i="${o.i}" style="width:${pw}px;height:${Math.round(pw * 1.478)}px;--k:${pw}px"`, true)).join("")}<button class="pk x" data-a="pickclose" title="Close">✕</button></div>`;
   }
   function mobileHtml() {
-    const W = Math.max(300, Math.min(document.getElementById("app").parentElement.clientWidth || 999, window.innerWidth) - 16);
+    const boxW = isScaled(stageScale()) ? STAGE_W : Math.min(appWidth(), window.innerWidth, PHONE_MAX);
+    const W = Math.max(300, boxW - 16);
     const cw = Math.min(72, Math.round(W * 0.155)), step = Math.round((W - 12 - cw) / 12);
     const sw = Math.min(38, Math.round(W * 0.09)), vs = Math.round(sw * 0.2);
     const tw = Math.min(50, Math.round(W * 0.12)), th = Math.round(tw * 1.478);
@@ -1782,6 +1836,7 @@ html,body{line-height:1.15}
  <div><div class="lbl" style="text-align:right">East</div><div class="hand v" style="align-items:flex-end">${handHtml("E")}</div></div></div>`;
     const revRow = `<div class="mrev">${mshow}${faceUp.W ? `<div><div class="rlbl">West</div><div class="rev">${revHandHtml("W")}</div></div>` : ""}${faceUp.E ? `<div><div class="rlbl">East</div><div class="rev">${revHandHtml("E")}</div></div>` : ""}</div>`;
     const mid = `<div class="we"><button class="chipb${needEst() ? " need" : ""}" data-a="pwe" data-d="W">West: <b>${esc(E.est.W.count || "-")}</b> pts · <b>${esc(E.est.W.pattern || "-")}</b> ✎</button><button class="chipb${needEst() ? " need" : ""}" data-a="pwe" data-d="E">East: <b>${esc(E.est.E.count || "-")}</b> pts · <b>${esc(E.est.E.pattern || "-")}</b> ✎</button></div>${faceUp.W || faceUp.E ? revRow : trickRow}`;
+    if (pnl && isScaled(stageScale())) return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody hasmid panwrap"><div id="hint" class="mhint">${mhint()}</div><div id="msg" class="mmsg"></div><div class="midlay">${mid}</div><div class="panlay">${pnl}</div></div>${south}${bottom}</div>`;
     return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody${pnl ? " pan" : " hasmid"}">${pnl ? "" : `<div id="hint" class="mhint">${mhint()}</div>`}<div id="msg" class="mmsg"></div>${pnl || mid}</div>${south}${bottom}</div>`;
   }
   var pendingFocus = null;
@@ -1846,7 +1901,7 @@ html,body{line-height:1.15}
   function logDeal(tag) {
     if (!logOn() || !E.initHands) return;
     const st = Object.entries(E.settings || {}).filter(([, v]) => v).map(([k]) => k).join(",");
-    const header = `#BGC-LOG 1 v4.0.11 ${(/* @__PURE__ */ new Date()).toISOString()} user=${user} settings=${st || "-"}`;
+    const header = `#BGC-LOG 1 v4.0.13 ${(/* @__PURE__ */ new Date()).toISOString()} user=${user} settings=${st || "-"}`;
     const hands = DIRS.map((d) => `${d}=${(E.initHands[d] || []).map(cardTxt).join(" ")}`).join(" | ");
     movelog.begin(user, header, `${tag} ${hands}`);
   }
@@ -1913,10 +1968,23 @@ html,body{line-height:1.15}
       paintMsg();
     }, 4500);
   }
+  function placeModal() {
+    const mo = document.getElementById("modal");
+    if (!mo) return;
+    const box = mo.querySelector(".box");
+    const sc = stageScale();
+    if (!box || !isScaled(sc)) {
+      mo.style.paddingTop = "";
+      return;
+    }
+    const h = (box.offsetHeight || 0) * sc;
+    mo.style.paddingTop = Math.max(8, Math.round((window.innerHeight - h) / 2)) + "px";
+  }
   function modal(html) {
     const m = $("#modal");
     m.innerHTML = `<div class="box">${html}<p><button class="btn" data-a="close">Close</button></p></div>`;
     m.hidden = false;
+    placeModal();
   }
   var esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   function syncEst() {
@@ -2127,6 +2195,7 @@ NS tricks: ${E.nsScore}  EW tricks: ${E.ewScore}</p><div class="logbtns" style="
       const mo = $("#modal");
       mo.innerHTML = `<div class="box namebox"><h3>Welcome</h3><p class="nsub">Enter your name. Your games and history are saved in the cloud under it.</p><input id="un" placeholder="Your name" autocomplete="off" value="${user}"><button class="btn" id="unok">OK</button></div>`;
       mo.hidden = false;
+      placeModal();
       const done = () => {
         const v = $("#un").value.trim();
         if (!v) return;
@@ -2311,8 +2380,8 @@ NS tricks: ${E.nsScore}  EW tricks: ${E.ewScore}</p><div class="logbtns" style="
       await ensureUser(true);
       return render();
     }
-    if (a === "version") return modal("<h3>Version</h3>4.0.11");
-    if (a === "notes") return modal("<h3>Release Note</h3>1. No sound: the app plays no card sound at all.<br>2. Hearts and diamonds are red everywhere, including the contract chip on the top bar.<br>3. The estimate line does not show what East and West hold before they are filled in; when the numbers are wrong it says what is wrong, not the answer.<br>4. Phone layout: every screen fills the height of the phone - all thirteen cards in the West and East hands, the tabs and controls clear of the dummy, the footer at the bottom.<br>5. In the browser, the app keeps a strip at the bottom free so the floating browser bar does not cover the last row.<br>6. Last Trick is on the top bar from the first finished trick, with the score under it.");
+    if (a === "version") return modal("<h3>Version</h3>4.0.13");
+    if (a === "notes") return modal("<h3>Release Note</h3>1. The iPad: on its side, or in any window shorter than the phone screen, the table now shrinks to fit, so the South hand and the footer stay on screen.<br>2. The launch splash is the new icon - the black-framed one with the cards, the arrow and the name.<br>3. No sound: the app plays no card sound at all.<br>4. Hearts and diamonds are red everywhere, including the contract chip on the top bar.<br>5. The estimate line does not show what East and West hold before they are filled in; when the numbers are wrong it says what is wrong, not the answer.<br>6. Phone layout: every screen fills the height of the phone - all thirteen cards in the West and East hands, the tabs and controls clear of the dummy, the footer at the bottom.<br>7. In the browser, the app keeps a strip at the bottom free so the floating browser bar does not cover the last row.<br>8. Last Trick is on the top bar from the first finished trick, with the score under it.");
     if (a === "helpwin") return modal(`<h3>Bridge Game Coach Help</h3><ol class="hlp">
 <li>Tap <b>Start</b> (top right) to deal a hand.</li>
 <li>Tap <b>Contract</b> to see the bidding. You play South, North is the dummy.</li>
@@ -2463,6 +2532,7 @@ Avi Berger`);
   window.addEventListener("resize", () => {
     fit();
     if (isM()) fitMobile();
+    placeModal();
   });
   window.addEventListener("orientationchange", () => setTimeout(() => {
     fit();

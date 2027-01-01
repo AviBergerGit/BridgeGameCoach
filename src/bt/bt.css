@@ -241,3 +241,20 @@ html,body{line-height:1.15}
 .trow .tw{padding-left:5px;border-left:1px solid #d7ecd7}
 .trow .tw.ns{color:#14561c}
 .trow .tw.ew{color:#8a4b00}
+
+/* A phone layout on a wide screen - an iPad, or a narrow desktop window - is the phone screen itself,
+   centred and scaled up as a whole, so the table keeps its phone proportions instead of leaving a wide
+   empty table with a thin strip of cards in the middle. Kept last so it wins over the .m rules above. */
+#app>.m{max-width:640px;margin-left:auto;margin-right:auto}
+/* Scaled-up screens: the window is drawn at the same scale as the table behind it and centred on the
+   table instead of pinned to the top over the top bar. It is a little wider so it does not read as a
+   phone window on a large screen. placeModal() works out the top offset from the scaled height. */
+html.staged #modal{align-items:flex-start;padding-top:0}
+html.staged #modal .box{transform:scale(var(--msc,1));transform-origin:top center;min-width:220px}
+/* The estimate panel over the table, on a scaled-up screen only. */
+.mbody.panwrap{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.mbody.panwrap>.midlay{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;opacity:.3;pointer-events:none}
+.mbody.panwrap>.midlay>.mid{flex:1 1 auto;min-height:0}
+.mbody.panwrap>.panlay{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;overflow-y:auto}
+.mbody.panwrap>.panlay>.sheet{flex:0 0 auto;margin:0 4px;background:#145019}
+

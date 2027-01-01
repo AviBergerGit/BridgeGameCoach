@@ -1,6 +1,6 @@
 {
   "name": "bridge-game-coach",
-  "version": "4.0.9",
+  "version": "4.0.13",
   "main": "index.ts",
   "private": true,
   "scripts": {

@@ -212,14 +212,59 @@ const estSumsOk = () => { try { return estOk(); } catch (e) { return false; } };
 const needEst = () => !!(started && E.estimatesLocked && !E.timerRunning && !E.finished && !weDone && !estSumsOk() && (E.playerToPlay === 'N' || E.playerToPlay === 'S'));
 const turnSeat = () => (started && E.estimatesLocked && !E.timerRunning && !E.finished && (E.playerToPlay === 'N' || E.playerToPlay === 'S')) ? E.playerToPlay : null;
 
-const isM = () => ((document.getElementById('app') || {}).parentElement ? document.getElementById('app').parentElement.clientWidth : window.innerWidth) < 700;
+// The phone layout is the app. It used to be used below 700px only, so an iPad got the old wide
+// table instead: small text, an estimation panel that never opened and most of the screen empty.
+// A touch screen now always gets the phone layout, whatever its width, and so does any window narrow
+// enough to be a phone or a tablet; the layout itself is centred in a column (see .m in bt.css).
+const PHONE_MAX = 640;
+// The phone screen is laid out at this fixed size and then scaled up as one piece on a bigger screen,
+// so an iPad shows the same table as the iPhone, just larger, instead of a phone layout stretched over
+// a screen it was not drawn for. On a phone the scale is 1 and nothing changes.
+const STAGE_W = 390, STAGE_H = 844;
+const touchOnly = () => { try { return window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; } };
+const appWidth = () => { const a = document.getElementById('app'); return (a && a.parentElement ? a.parentElement.clientWidth : window.innerWidth) || window.innerWidth; };
+const isM = () => touchOnly() || appWidth() < 1180;
 // The phone screen is one column that must fit the height it is given: the top bar, the dummy, the middle,
 // the South hand and the footer. The middle is the only part that can give, and the West and East hands are
 // what make it tall, so when the content is taller than the screen the two vertical hands are drawn smaller
 // until everything fits. Without this the middle was cut off at the bottom on a short screen and left a
 // band of empty green on a tall one.
+function stageScale() {
+  const AW = appWidth() || window.innerWidth || STAGE_W;
+  const AH = window.innerHeight || document.documentElement.clientHeight || STAGE_H;
+  const s = Math.min(AW / STAGE_W, AH / STAGE_H);
+  // Big screen: grow the whole phone screen until it fills the screen, up to 2.6x.
+  if (s > 1.02) return Math.min(s, 2.6);
+  // A window shorter than the phone screen - an iPad on its side, or a window the system has resized -
+  // gets the same table shrunk as one piece, so all of it fits instead of the bottom row being pushed out.
+  if (s < 0.995) return s;
+  return 1;
+}
+// Any scale other than 1 means the phone screen is drawn whole and transformed; 1 means the fluid column.
+const isScaled = (sc) => sc < 0.999 || sc > 1.001;
 function fitMobile() {
   const m = document.querySelector('.m'); if (!m) return;
+  const app = document.getElementById('app');
+  const sc = stageScale();
+  if (isScaled(sc)) {
+    // Big or short screen: the column is the phone screen, drawn at its own size and scaled whole -
+    // up to fill a big screen, down to fit a short one.
+    if (app) Object.assign(app.style, { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', height: window.innerHeight + 'px', overflow: 'hidden' });
+    Object.assign(m.style, { width: STAGE_W + 'px', height: STAGE_H + 'px', minHeight: STAGE_H + 'px', transformOrigin: 'top center', transform: 'scale(' + sc.toFixed(4) + ')' });
+    // The windows (game over, help, settings, history) sit outside the column, so they are scaled by the
+    // same factor to stay in proportion with the table behind them.
+    document.documentElement.style.setProperty('--msc', sc.toFixed(4));
+    document.documentElement.classList.add('staged');
+  } else {
+    if (app) Object.assign(app.style, { display: '', justifyContent: '', alignItems: '', height: '', overflow: '' });
+    document.documentElement.style.setProperty('--msc', '1');
+    document.documentElement.classList.remove('staged');
+    Object.assign(m.style, { width: '', height: '', transform: 'none', minHeight: '' });
+    // Inside the host's frame the column is as tall as its content, which on a wide screen left most of
+    // the page empty below the footer. Give it the height of the frame it is in, so the table fills the
+    // screen the way it does on a phone.
+    if (window.self !== window.top) m.style.minHeight = window.innerHeight + 'px';
+  }
   const H = m.clientHeight || window.innerHeight;
   const sw0 = parseFloat(m.style.getPropertyValue('--sw')) || 0;
   if (!H || !sw0) return;
@@ -285,7 +330,10 @@ function suitPicker(d, W) {
   return `<div class="spread">${cards.map((o) => faceHtml(o.c, 'play', `data-play="${d}" data-i="${o.i}" style="width:${pw}px;height:${Math.round(pw * 1.478)}px;--k:${pw}px"`, true)).join('')}<button class="pk x" data-a="pickclose" title="Close">\u2715</button></div>`;
 }
 function mobileHtml() {
-  const W = Math.max(300, Math.min(document.getElementById('app').parentElement.clientWidth || 999, window.innerWidth) - 16);
+  // The width the table is drawn at: the phone screen itself on a big screen (it is scaled up whole by
+  // fitMobile), otherwise the real viewport.
+  const boxW = isScaled(stageScale()) ? STAGE_W : Math.min(appWidth(), window.innerWidth, PHONE_MAX);
+  const W = Math.max(300, boxW - 16);
   const cw = Math.min(72, Math.round(W * 0.155)), step = Math.round((W - 12 - cw) / 12);
   const sw = Math.min(38, Math.round(W * 0.09)), vs = Math.round(sw * 0.2);
   const tw = Math.min(50, Math.round(W * 0.12)), th = Math.round(tw * 1.478);
@@ -342,6 +390,9 @@ function mobileHtml() {
   // readable cards, so the hand is drawn full width, one suit per line, with the same buttons to hide it.
   const revRow = `<div class="mrev">${mshow}${faceUp.W ? `<div><div class="rlbl">West</div><div class="rev">${revHandHtml('W')}</div></div>` : ''}${faceUp.E ? `<div><div class="rlbl">East</div><div class="rev">${revHandHtml('E')}</div></div>` : ''}</div>`;
   const mid = `<div class="we"><button class="chipb${needEst() ? ' need' : ''}" data-a="pwe" data-d="W">West: <b>${esc(E.est.W.count || '-')}</b> pts · <b>${esc(E.est.W.pattern || '-')}</b> ✎</button><button class="chipb${needEst() ? ' need' : ''}" data-a="pwe" data-d="E">East: <b>${esc(E.est.E.count || '-')}</b> pts · <b>${esc(E.est.E.pattern || '-')}</b> ✎</button></div>${(faceUp.W || faceUp.E) ? revRow : trickRow}`;
+  // On a scaled-up screen the panel would otherwise sit in an empty field: the table stays drawn behind
+  // it, dimmed, so the screen still reads as the game with the panel on top of it.
+  if (pnl && isScaled(stageScale())) return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody hasmid panwrap"><div id="hint" class="mhint">${mhint()}</div><div id="msg" class="mmsg"></div><div class="midlay">${mid}</div><div class="panlay">${pnl}</div></div>${south}${bottom}</div>`;
   return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody${pnl ? ' pan' : ' hasmid'}">${pnl ? '' : `<div id="hint" class="mhint">${mhint()}</div>`}<div id="msg" class="mmsg"></div>${pnl || mid}</div>${south}${bottom}</div>`;
 }
 let pendingFocus = null;
@@ -385,7 +436,7 @@ let estSeen = {}; logTrick = 0;
 function logDeal(tag) {
   if (!logOn() || !E.initHands) return;
   const st = Object.entries(E.settings || {}).filter(([, v]) => v).map(([k]) => k).join(',');
-  const header = `#BGC-LOG 1 v4.0.11 ${new Date().toISOString()} user=${user} settings=${st || '-'}`;
+  const header = `#BGC-LOG 1 v4.0.13 ${new Date().toISOString()} user=${user} settings=${st || '-'}`;
   const hands = DIRS.map((d) => `${d}=${(E.initHands[d] || []).map(cardTxt).join(' ')}`).join(' | ');
   movelog.begin(user, header, `${tag} ${hands}`);
 }
@@ -427,7 +478,17 @@ function paintMsg() {
 }
 function msg(t, sticky) { msgText = t || ''; msgHtml = ''; paintMsg(); clearTimeout(msg.t); if (!sticky) msg.t = setTimeout(() => { msgText = ''; msgHtml = ''; paintMsg(); }, 4500); }
 function msgH(h, sticky) { msgHtml = h || ''; msgText = ''; paintMsg(); clearTimeout(msg.t); if (!sticky) msg.t = setTimeout(() => { msgText = ''; msgHtml = ''; paintMsg(); }, 4500); }
-function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box">${html}<p><button class="btn" data-a="close">Close</button></p></div>`; m.hidden = false; }
+// On a scaled-up screen the window is scaled with the table, so it has to be moved down by half the
+// empty space itself: a transform does not change the layout box the flex parent centres.
+function placeModal() {
+  const mo = document.getElementById('modal'); if (!mo) return;
+  const box = mo.querySelector('.box');
+  const sc = stageScale();
+  if (!box || !isScaled(sc)) { mo.style.paddingTop = ''; return; }
+  const h = (box.offsetHeight || 0) * sc;
+  mo.style.paddingTop = Math.max(8, Math.round((window.innerHeight - h) / 2)) + 'px';
+}
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box">${html}<p><button class="btn" data-a="close">Close</button></p></div>`; m.hidden = false; placeModal(); }
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 function syncEst() { for (const d of DIRS) { const c = $('#c' + d), p = $('#p' + d); if (c) E.est[d].count = c.value; if (p) E.est[d].pattern = p.value; } }
@@ -593,6 +654,7 @@ function toggleOpt(k, on) {
 function askUser() {
   return new Promise((res) => {
     const mo = $('#modal'); mo.innerHTML = `<div class="box namebox"><h3>Welcome</h3><p class="nsub">Enter your name. Your games and history are saved in the cloud under it.</p><input id="un" placeholder="Your name" autocomplete="off" value="${user}"><button class="btn" id="unok">OK</button></div>`; mo.hidden = false;
+    placeModal();
     const done = () => { const v = $('#un').value.trim(); if (!v) return; mo.hidden = true; res(v); };
     $('#unok').onclick = done; $('#un').onkeydown = (e) => { if (e.key === 'Enter') done(); }; $('#un').focus({ preventScroll: true });
   });
@@ -665,9 +727,9 @@ document.addEventListener('click', async (ev) => {
   if (a === 'save') { data.saved = E.initHands; if (user) await store.save(user, data); return msg(user ? 'Game saved.' : 'Set a user name first (Help > User name).'); }
   if (a === 'load') return loadGame();
   if (a === 'user') { await ensureUser(true); return render(); }
-  if (a === 'version') return modal('<h3>Version</h3>4.0.11');
+  if (a === 'version') return modal('<h3>Version</h3>4.0.13');
   // A new version starts with an empty release note: the notes of earlier versions are not carried over.
-  if (a === 'notes') return modal('<h3>Release Note</h3>1. No sound: the app plays no card sound at all.<br>2. Hearts and diamonds are red everywhere, including the contract chip on the top bar.<br>3. The estimate line does not show what East and West hold before they are filled in; when the numbers are wrong it says what is wrong, not the answer.<br>4. Phone layout: every screen fills the height of the phone - all thirteen cards in the West and East hands, the tabs and controls clear of the dummy, the footer at the bottom.<br>5. In the browser, the app keeps a strip at the bottom free so the floating browser bar does not cover the last row.<br>6. Last Trick is on the top bar from the first finished trick, with the score under it.');
+  if (a === 'notes') return modal('<h3>Release Note</h3>1. The iPad: on its side, or in any window shorter than the phone screen, the table now shrinks to fit, so the South hand and the footer stay on screen.<br>2. The launch splash is the new icon - the black-framed one with the cards, the arrow and the name.<br>3. No sound: the app plays no card sound at all.<br>4. Hearts and diamonds are red everywhere, including the contract chip on the top bar.<br>5. The estimate line does not show what East and West hold before they are filled in; when the numbers are wrong it says what is wrong, not the answer.<br>6. Phone layout: every screen fills the height of the phone - all thirteen cards in the West and East hands, the tabs and controls clear of the dummy, the footer at the bottom.<br>7. In the browser, the app keeps a strip at the bottom free so the floating browser bar does not cover the last row.<br>8. Last Trick is on the top bar from the first finished trick, with the score under it.');
   if (a === 'helpwin') return modal(`<h3>Bridge Game Coach Help</h3><ol class="hlp">
 <li>Tap <b>Start</b> (top right) to deal a hand.</li>
 <li>Tap <b>Contract</b> to see the bidding. You play South, North is the dummy.</li>
@@ -764,7 +826,7 @@ function fit() {
     Object.assign(app.style, { zoom: '1', position: 'absolute', left: left + 'px', top: pad + 'px', margin: '0', transformOrigin: '0 0', transform: `scale(${s})` });
   }
 }
-window.addEventListener('resize', () => { fit(); if (isM()) fitMobile(); }); window.addEventListener('orientationchange', () => setTimeout(() => { fit(); if (isM()) fitMobile(); }, 200));
+window.addEventListener('resize', () => { fit(); if (isM()) fitMobile(); placeModal(); }); window.addEventListener('orientationchange', () => setTimeout(() => { fit(); if (isM()) fitMobile(); }, 200));
 fit(); setTimeout(fit, 300);
 
 // iOS: lock zoom/width, Enter key flow, keep the active input above the keyboard.

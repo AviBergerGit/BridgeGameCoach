@@ -8,7 +8,29 @@ One project with everything in it:
 - the **Xcode project** in `ios/` — the same wrapper written natively, for anyone with a Mac.
   Optional; the Expo project is the one to use.
 
-Package version 4.0.11. The web build inside is 4.0.11 too.
+Package version 4.0.13. The web build inside is 4.0.13 too.
+
+4.0.13 fixes the iPad on its side:
+
+- **Landscape, and any short window.** The phone screen is now scaled down as well as up, so the whole
+  390x844 table always fits the window it is given. On an iPad on its side the South hand and the footer
+  were being pushed off the bottom; now the table shrinks to fit and everything stays on screen.
+- **The launch splash** is the new icon - the black-framed one with the cards, the arrow and the name -
+  instead of the old green card with the red diamond.
+- **iPad support is on** in the iPhone project (`supportsTablet`), so a build installs as an iPad app.
+- **The build number is not in the project any more**: EAS numbers each build itself.
+- The phone at iPhone size is unchanged.
+
+4.0.12 is the iPad layout:
+
+- **iPad and other big screens.** The app is the phone app: the phone screen is drawn at its own size
+  and scaled up whole to fit the screen, so an iPad shows the same table as the iPhone. Before this, an
+  iPad fell back to the old wide table - small text, most of the screen empty, and the estimation panel
+  never opened.
+- **The estimate panel** sits over the table on those screens, with the table still visible behind it.
+- **The Game Over window** is drawn at the same scale as the table and centred on it.
+- The phone itself is unchanged: at iPhone widths the scale is 1 and every screen looks exactly as
+  before.
 
 This build plays no sound. At Avi's request the card sound is gone completely - no audio file in the
 package, no audio code in the app.
@@ -66,11 +88,12 @@ file.json             the origins the hosted version is allowed to talk to (clou
 mobile/               the iPhone app (Expo). This is the one to build.
   App.tsx             the whole app: one full-screen WebView, no header, safe areas, portrait
   index.ts            the entry point Expo registers
-  app.json            name, slug, bundle id, version, build number, icon, splash, portrait
+  app.json            name, slug, bundle id, version, icon, splash, portrait (the build number
+                      is EAS's: it advances by itself on every build)
   eas.json            the build profiles, so the three commands below work as they are
   metro.config.js     teaches the bundler that index.html is an asset
   assets/index.html   the web build, bundled inside the app (a copy of the root index.html)
-  assets/icon.png     1024×1024 app icon (placeholder)
+  assets/icon.png     1024×1024 app icon
   assets/splash.png   launch screen
 ios/                  the Xcode project (Mac only, optional) - same idea, native
 update-web.sh         puts a new web build into both iPhone versions with one command
@@ -93,7 +116,7 @@ the phone the same way; if the phone shows an older screen, close the tab and op
 source. See "Updating the game inside the app" below for the step that puts a new build into the
 iPhone app.
 
-Version 4.0.11. Game types: major, minor, slam, grand slam, competitive bidding, weak two,
+Version 4.0.13. Game types: major, minor, slam, grand slam, competitive bidding, weak two,
 preemptive 3 and 4, take out double, and the minimal variants — all set in Settings.
 
 **Card check.** `tools/check-cards.js` loads the build, opens the five phone screens at 390x844 and
@@ -256,9 +279,11 @@ output and the build log on expo.dev.
 
 ## Still needed before the App Store
 
-1. **A real app icon.** The one in `mobile/assets/icon.png` is a placeholder (green card with a red
-   diamond). Apple needs 1024×1024, no transparency, no rounded corners.
-2. **Screenshots** for the 6.9" and 6.5" iPhones, an app description, keywords, a support URL and
+1. **The app icon** is in place: `mobile/assets/icon.png`, 1024×1024, no transparency, no rounded
+   corners — the black-framed green icon with the cards, the arrow and the name. The launch splash
+   (`mobile/assets/splash.png`) shows the same icon on the app's green.
+2. **Screenshots**: the 6.9" and 6.5" iPhone sizes are still needed; the iPad set (2064×2752) is
+   already made for the case where the app is given iPad support. Also an app description, keywords, a support URL and
    a **privacy policy URL** — the app saves a name and game history to Supabase, so a policy is
    required.
 3. **App Store Connect record** with the same bundle id (see above), age rating (4+ fits), and the
