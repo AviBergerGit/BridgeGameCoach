@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Bridge Game Coach",
+    "slug": "bridge-games",
+    "version": "4.0.11",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "bridgegamecoach",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.aviberger.bridgegamecoach",
+      "buildNumber": "4",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.aviberger.bridgegamecoach"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#1e7a2a",
+          "imageWidth": 220
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5643ddac-2f15-4fdc-8351-0b1a5db09c0d"
+      }
+    }
+  }
+}

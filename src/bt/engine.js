@@ -35,6 +35,7 @@ export class Engine {
     this.table = { N: null, E: null, S: null, W: null }; // QUIRK kept: not cleared between tricks
     this.shown = { N: null, E: null, S: null, W: null }; // what is visible on the table now
     this.lastTrick = null;
+    this.trickHistory = [];
     this.nsScore = 0; this.ewScore = 0; this.turn = 0; // turn index into SEATS
     this.playerToPlay = 'E'; this.nextPlayer = 'N'; this.roundSuit = null; this.trump = null; this.contract = '4';
     // What the four hands still hold: the full deck minus every card that has left a hand. Both counters
@@ -477,6 +478,8 @@ export class Engine {
     const m = matchPercent({ userHcp: this.getUserCount('W').n, userPattern: this.getUserPattern('W').p, hand: this.hands.W, tableCard: this.shown.W });
     if (m !== null) { this.match = m; if (m > 0) this.matchs[round - 1] = m; }
     this.turn = 0; this.timerRunning = true;
+    // The whole trick, kept for the "tricks played" window at the end of the hand.
+    this.trickHistory.push({ n: round, cards: { N: this.shown.N, E: this.shown.E, S: this.shown.S, W: this.shown.W }, winner: windir, lead: this.roundSuit });
     return { winner: windir, ns: this.nsScore, ew: this.ewScore };
   }
   // dispatcherTimer_Tick (3 s after the trick): clear table, end of game or next lead

@@ -3,6 +3,7 @@ import { card, cardImage, SUIT_SYMBOL } from './cards.js';
 import { store } from './store.js';
 import { IMG } from './assets.js';
 import { RELEASE_NOTES } from './releasenotes.js';
+import { movelog } from './movelog.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 export {};
@@ -13,6 +14,9 @@ const BACK = IMG['back-maroon'];
 // rank at the top with its suit symbol under it, and - on the card lying on the table - the same pair again in the
 // bottom corner. --k is the card's width, so the lettering keeps its proportion at every size.
 const RED_SUIT = { H: 1, D: 1 };
+// A suit printed as a character (the contract chip, the auction table) keeps its colour: hearts and
+// diamonds red, spades and clubs the normal dark text.
+const symHtml = (su) => `<span class="rsym${RED_SUIT[su] ? ' red' : ''}">${SUIT_SYMBOL[su]}</span>`;
 const faceHtml = (c, cls = '', attrs = '', bottom = false) => {
   const cl = 'cf ' + (RED_SUIT[c.suit] ? 'red' : 'blk') + (cls ? ' ' + cls : '');
   const sym = SUIT_SYMBOL[c.suit];
@@ -25,7 +29,6 @@ let started = false, faceUp = { S: false, N: false, W: false, E: false }, enable
 let contractText = 'Contract', matchPct = 0, timer = null, loaded = false;
 // The match percentage is shown by filling its own strip, not by a second bar underneath.
 const matchBg = () => `background:linear-gradient(to right,#2a9d2a 0 ${matchPct}%,#eee ${matchPct}% 100%)`;
-const sound = new Audio(IMG['shuffle']);
 
 // tapMode 'open': a tap on a card in the hand opens that suit's spread (phone); 'play': the tap plays the card.
 // A revealed opponent's hand, readable: one suit per line, cards spaced so every rank and its suit show.
@@ -44,7 +47,9 @@ const revHandHtml = (d, glyphFirst = true) => {
 };
 const handHtml = (d, tapMode = 'play') => {
   const h = E.hands[d]; if (!h) return '';
-  const play = (d === 'N' || d === 'S') && started && E.estimatesLocked && !E.timerRunning && !E.finished;
+  // Only the hand that is on turn takes a tap: when South is to play, the dummy's cards do not respond
+  // and do not show the tap cursor either, and the other way round.
+  const play = (d === 'N' || d === 'S') && started && E.estimatesLocked && !E.timerRunning && !E.finished && turnSeat() === d;
   return h.cards.map((c, i) => {
     if (!faceUp[d]) return `<img src="${BACK}" alt="">`;
     const on = play;
@@ -97,22 +102,20 @@ function needLines() {
   const r = estReport();
   // A hand he can see, entered wrong, is named on its own: the totals below would only confuse.
   if (r.fault) return `<div class="np">${PROMPT}</div><div class="nl bad"><b>${r.fault}</b></div>`;
-  // West and East are his to enter again every trick. Until he does, show what they have to hold and say
-  // so, rather than leaving last trick's numbers on screen looking correct.
+  // Nothing is checked until West and East are both filled in. The points and the shape they hold are
+  // the answer he is working out, so before that the line only says what to do - it never shows what
+  // to enter. West and East are his again every trick, so say that instead of leaving last trick's
+  // numbers on screen looking correct.
   if (r.missing) return `<div class="np">${PROMPT}</div>`
-    + `<div class="nl">Points: East and West hold <b>${r.ewPts}</b>.</div>`
-    + `<div class="nl">Suits: East and West hold <b>${r.ewSh.map((n, i) => SYM[i] + n).join(' ')}</b>.</div>`
     + (r.played ? `<div class="nnote">${E.tricksPlayed ? 'New trick: enter West and East again.' : 'Enter West and East for this trick.'}</div>` : '');
+  // Filled in: say what is wrong with his numbers, never what the right ones are.
   const pTxt = r.dp === 0 ? 'Correct \u2713'
     : `<b>${Math.abs(r.dp)} ${Math.abs(r.dp) === 1 ? 'point' : 'points'} ${r.dp > 0 ? 'too many' : 'short'}</b>.`;
   const sTxt = r.offs.length ? `<b>${capFirst(r.offs.join(', '))}</b>.` : 'Correct \u2713';
   const okP = r.dp === 0, okS = r.offs.length === 0;
-  // What West and East must hold between them is the number he is typing, so that is the number the line
-  // names. The four hands' own total is on the note underneath, with the cards that have left them.
   return `<div class="np">${PROMPT}</div>`
-    + `<div class="nl${okP ? ' ok' : ''}">Points: East and West hold <b>${r.ewPts}</b>. ${pTxt}</div>`
-    + `<div class="nl${okS ? ' ok' : ''}">Suits: East and West hold <b>${r.ewSh.map((n, i) => SYM[i] + n).join(' ')}</b>. ${sTxt}</div>`
-    + r.note;
+    + `<div class="nl${okP ? ' ok' : ''}">Points: ${pTxt}</div>`
+    + `<div class="nl${okS ? ' ok' : ''}">Suits: ${sTxt}</div>`;
 }
 // North (dummy) and South are the two hands face-up on the table. If either entry no longer matches the
 // cards in front of him, name that hand: it is the one mistake he can see and fix, and nothing hidden is
@@ -154,7 +157,10 @@ function estReport() {
 // The numbers a seat is showing right now: the phone panel being edited counts as typed, so the two
 // lines move as the player taps + and -, not only after Done.
 function estVal(d) {
-  const p = (isM() && panel && pv && pv[d]) ? pv[d] : null;
+  // Only West and East are typed in the panel, so only their live panel numbers count as typed.
+  // North and South always come from their own entry: the panel keeps a copy from step 1 and step 2,
+  // and that copy goes stale the moment one of their cards is played.
+  const p = (isM() && panel && pv && pv[d] && (d === 'W' || d === 'E')) ? pv[d] : null;
   if (p) return { pts: p.pts, sh: p.sh.slice() };
   const c = parseInt(E.est[d].count, 10);
   const q = NUMS(E.est[d].pattern).map(Number);
@@ -195,14 +201,45 @@ function whyEst() {
   // Same sentences as the two lines on screen, so the refusal and the block never disagree.
   const r = estReport();
   if (r.fault) return r.fault;
-  if (r.dp !== 0) return `Points: East and West hold ${r.ewPts}. ${Math.abs(r.dp)} ${Math.abs(r.dp) === 1 ? 'point' : 'points'} ${r.dp > 0 ? 'too many.' : 'short.'}`;
-  if (r.offs.length) return `Suits: East and West hold ${r.ewSh.map((n, i) => SYM[i] + n).join(' ')}. ${capFirst(r.offs.join(', '))}.`;
+  if (r.dp !== 0) return `Points: ${Math.abs(r.dp)} ${Math.abs(r.dp) === 1 ? 'point' : 'points'} ${r.dp > 0 ? 'too many' : 'short'}.`;
+  if (r.offs.length) return `Suits: ${capFirst(r.offs.join(', '))}.`;
   return 'The four hands do not add up yet.';
 }
-const needEst = () => !!(started && E.estimatesLocked && !E.timerRunning && !E.finished && !weDone && (E.playerToPlay === 'N' || E.playerToPlay === 'S'));
+// The four numbers on screen already add up: then there is nothing to fill in and no Done to tap,
+// so a card tap plays straight away. Before this, a player who had entered West and East correctly
+// and tapped a card was told to go and tap Done - a refusal of a play that was already legal.
+const estSumsOk = () => { try { return estOk(); } catch (e) { return false; } };
+const needEst = () => !!(started && E.estimatesLocked && !E.timerRunning && !E.finished && !weDone && !estSumsOk() && (E.playerToPlay === 'N' || E.playerToPlay === 'S'));
 const turnSeat = () => (started && E.estimatesLocked && !E.timerRunning && !E.finished && (E.playerToPlay === 'N' || E.playerToPlay === 'S')) ? E.playerToPlay : null;
 
 const isM = () => ((document.getElementById('app') || {}).parentElement ? document.getElementById('app').parentElement.clientWidth : window.innerWidth) < 700;
+// The phone screen is one column that must fit the height it is given: the top bar, the dummy, the middle,
+// the South hand and the footer. The middle is the only part that can give, and the West and East hands are
+// what make it tall, so when the content is taller than the screen the two vertical hands are drawn smaller
+// until everything fits. Without this the middle was cut off at the bottom on a short screen and left a
+// band of empty green on a tall one.
+function fitMobile() {
+  const m = document.querySelector('.m'); if (!m) return;
+  const H = m.clientHeight || window.innerHeight;
+  const sw0 = parseFloat(m.style.getPropertyValue('--sw')) || 0;
+  if (!H || !sw0) return;
+  // What does not fit: the column itself, or the middle region, which is the part that gets cut.
+  const over = () => {
+    const b = document.querySelector('.mbody');
+    return Math.max(m.scrollHeight - m.clientHeight, b ? b.scrollHeight - b.clientHeight : 0);
+  };
+  const midh0 = parseFloat(m.style.getPropertyValue('--midh')) || 0;
+  m.style.setProperty('--sw', Math.round(sw0) + 'px');
+  m.style.setProperty('--vs', Math.round(sw0 * 0.24) + 'px');
+  for (let i = 0; i < 9 && over() > 1; i++) {
+    const k = 1 - (i + 1) * 0.07;
+    const sw = Math.round(sw0 * k);
+    if (sw < 18) break;
+    m.style.setProperty('--sw', sw + 'px');
+    m.style.setProperty('--vs', Math.round(sw * 0.24) + 'px');
+    if (midh0) m.style.setProperty('--midh', Math.round(midh0 * k) + 'px');
+  }
+}
 let panel = null, pTab = 'W', pv = {}, mbodyScroll = 0, pickSuit = null, weDone = false;
 document.addEventListener('scroll', (e) => { const t = e.target; if (t && t.classList && t.classList.contains('mbody')) mbodyScroll = t.scrollTop; }, true);
 const NUMS = (str) => String(str || '').match(/\d+/g) || [];
@@ -212,7 +249,7 @@ function loadPv(d) {
   if ((d === 'W' || d === 'E') && isNaN(c)) { pv[d] = { pts: 0, sh: [0, 0, 0, 0] }; return; }
   pv[d] = { pts: isNaN(c) ? 10 : c, sh: p.length === 4 ? p : [3, 3, 3, 4] };
 }
-function savePv(d) { if (!isM() || !pv[d]) return; E.est[d].count = String(pv[d].pts); E.est[d].pattern = pv[d].sh.join(','); }
+function savePv(d) { if (!isM() || !pv[d]) return; E.est[d].count = String(pv[d].pts); E.est[d].pattern = pv[d].sh.join(','); logEst(); }
 function mhint() { return hintText(); }
 const chip = (d) => `<div class="chip">Pts <b>${esc(E.est[d].count || '-')}</b> · <b>${esc(E.est[d].pattern || '-')}</b></div>`;
 function panelHtml(d, title, okLabel, tabs) {
@@ -223,7 +260,9 @@ function panelHtml(d, title, okLabel, tabs) {
     // Show what the four hands have to add up to right now (it drops as tricks are played) and what the
     // numbers on screen add up to, so a wrong total is visible before Done is pressed.
     // The same two lines as the desktop bar: points on one, suits on the other.
-    const tgt = `<div class="tgt">${needLines()}</div>`;
+    // While a message is on screen it says the same thing as these two lines (the same sentences come
+    // from estReport), so the lines stand down and the panel does not grow past the phone screen.
+    const tgt = (msgText || msgHtml) ? '' : `<div class="tgt">${needLines()}</div>`;
     return `<div class="sheet cp"><div class="tabs"><button class="${d === 'W' ? 'on' : ''}" data-a="ptab" data-d="W">West</button><button class="${d === 'E' ? 'on' : ''}" data-a="ptab" data-d="E">East</button><button class="dn" data-a="pok">${okLabel}</button></div>
 <div class="pmsg"></div>${tgt}
 <div class="row"><div>Points <small>(A4 K3 Q2 J1)</small></div><div class="st"><button data-a="pp" data-v="-1">−</button><span>${v.pts}</span><button data-a="pp" data-v="1">+</button></div></div>
@@ -247,21 +286,25 @@ function suitPicker(d, W) {
 }
 function mobileHtml() {
   const W = Math.max(300, Math.min(document.getElementById('app').parentElement.clientWidth || 999, window.innerWidth) - 16);
-  const cw = Math.min(80, Math.round(W * 0.165)), step = Math.round((W - 12 - cw) / 12);
-  const sw = Math.min(50, Math.round(W * 0.12)), vs = Math.round(sw * 0.24);
+  const cw = Math.min(72, Math.round(W * 0.155)), step = Math.round((W - 12 - cw) / 12);
+  const sw = Math.min(38, Math.round(W * 0.09)), vs = Math.round(sw * 0.2);
   const tw = Math.min(50, Math.round(W * 0.12)), th = Math.round(tw * 1.478);
   // Trick cards are placed against the middle column's own width, not the whole screen, so they sit centred on the table.
   // The four trick cards sit centred in the table whatever height it takes: the group is 2.1 cards tall,
   // so it starts half that above the middle and the sides sit level with its upper half.
   const trickPos = (d) => d === 'N' ? `left:50%;top:calc(50% - ${Math.round(th * 1.05)}px);transform:translateX(-50%)`
     : d === 'S' ? `left:50%;top:calc(50% + ${Math.round(th * 0.05)}px);transform:translateX(-50%)`
-    : d === 'W' ? `left:calc(50% - ${tw + 4}px);top:calc(50% - ${Math.round(th * 0.5)}px)`
-    : `left:calc(50% + 4px);top:calc(50% - ${Math.round(th * 0.5)}px)`;
-  const midH = Math.max(Math.round(sw * 1.478 + 12 * vs) + 22, Math.round(th * 2.1) + 6);
+    // West and East sit against their own side of the table. They used to be placed either side of the
+    // middle, which put them under the North and South cards: the card on the table covered the card
+    // played before it, and the half that showed was not readable.
+    : d === 'W' ? `left:2px;top:calc(50% - ${Math.round(th * 0.5)}px)`
+    : `left:auto;right:2px;top:calc(50% - ${Math.round(th * 0.5)}px)`;
+  const midH = Math.max(Math.round(sw * 1.478 + 12 * vs) + 10, Math.round(th * 2.1) + 4);
   // Last Trick: as in the original (LastTrickWindow, opened from the score button), the four cards of
   // the trick just completed, available from the moment the first trick is done.
+  // Only once there is a trick to show: before the first trick the button is not on the bar at all.
   const ltBtn = E.lastTrick ? `<button class="btn sc" data-a="score" title="Last Trick">Last Trick<small>NS ${E.nsScore} · EW ${E.ewScore}</small></button>` : '';
-  const topbar = `<div class="mrow"><div class="menu" id="help"><button class="btn" data-a="menu">Help ▾</button><div class="items"><div data-a="version">Version</div><div data-a="helpwin">Help</div><div data-a="notes">Release Note</div><div data-a="reg">Registration</div><div data-a="user">User: ${esc(user || '(none)')} ✎</div></div></div>
+  const topbar = `<div class="mrow top"><div class="menu" id="help"><button class="btn" data-a="menu">Help ▾</button><div class="items"><div data-a="version">Version</div><div data-a="helpwin">Help</div><div data-a="notes">Release Note</div><div data-a="reg">Registration</div><div data-a="user">User: ${esc(user || '(none)')} ✎</div></div></div>
  <button class="btn" data-a="save" ${started ? '' : 'disabled'}>Save</button><button class="btn" data-a="load" ${started || !data.saved ? 'disabled' : ''}>Load</button>${ltBtn}<span class="sp"></span>${started ? `<button class="btn" data-a="contract">${contractText}</button><button class="btn go" data-a="start">Next</button>` : ''}<button class="btn" data-a="settings">⚙</button></div>`;
   const bottom = `<div class="mrow foot"><button class="btn" data-a="perf">Performance History</button><button class="btn" data-a="mail" style="background:none;color:#fff;text-decoration:underline">Send Mail</button><span class="sp"></span><div class="mm" style="${matchBg()}">Match ${matchPct}%</div></div>`;
   if (!started) {
@@ -275,26 +318,31 @@ function mobileHtml() {
   }
   const step1 = !E.southOk, step2 = E.southOk && !E.estimatesLocked;
   if (step1 && pv.S == null) loadPv('S'); if (step2 && !pv.N) loadPv('N');
-  const handsFor = `style="--cw:${cw}px;--step:${step}px;--sw:${sw}px;--vs:${vs}px"`;
+  const handsFor = `style="--cw:${cw}px;--step:${step}px;--sw:${sw}px;--vs:${vs}px;--midh:${midH}px"`;
   const pickN = turnSeat() === 'N' ? suitPicker('N', W) : '';
-  const north = `<div class="ctr2"><div class="lbl${turnSeat() === 'N' ? ' turn' : ''}">North (dummy)</div>${pickN && pickSuit ? pickN : `<div class="hand">${handHtml('N', 'open')}</div>${pickN}`}${E.estimatesLocked ? chip('N') : ''}</div>`;
+  const north = `<div class="ctr2"><div class="lbl${turnSeat() === 'N' ? ' turn' : ''}">North (dummy)${turnSeat() === 'N' ? ' – tap a card' : ''}</div>${pickN && pickSuit ? pickN : `<div class="hand">${handHtml('N', 'open')}</div>${pickN}`}${E.estimatesLocked ? chip('N') : ''}</div>`;
   const pickS = turnSeat() === 'S' ? suitPicker('S', W) : '';
-  const south = `<div class="ctr2"><div class="lbl${turnSeat() === 'S' ? ' turn' : ''}">South (you)${E.estimatesLocked ? ' – tap a card' : ''}</div>${pickS && pickSuit ? pickS : `<div class="hand">${handHtml('S', 'open')}</div>${pickS}`}${E.estimatesLocked ? chip('S') : ''}</div>`;
+  const south = `<div class="ctr2"><div class="lbl${turnSeat() === 'S' ? ' turn' : ''}">South (you)${turnSeat() === 'S' ? ' – tap a card' : ''}</div>${pickS && pickSuit ? pickS : `<div class="hand">${handHtml('S', 'open')}</div>${pickS}`}${E.estimatesLocked ? chip('S') : ''}</div>`;
   if (step1 || step2) {
     const d = step1 ? 'S' : 'N';
-    return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody"><div id="msg" class="mmsg"></div>${panelHtml(d, step1 ? 'Step 1: your hand, South' : 'Step 2: dummy, North', 'Next ▸')}</div>${south}${bottom}</div>`;
+    return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody pan"><div id="msg" class="mmsg"></div>${panelHtml(d, step1 ? 'Step 1: your hand, South' : 'Step 2: dummy, North', 'Next ▸')}</div>${south}${bottom}</div>`;
   }
+  // The four numbers are his again every trick: the ones carried from the last trick count cards that
+  // have since been played, so they no longer add up. Open West's entry panel by itself in that state,
+  // with the carried numbers in it, so the steppers are there to use - before this he was told the
+  // numbers were wrong with no way to change them.
+  if (isM() && !panel && needEst()) { panel = 'WE'; pTab = /^East/i.test(whyEst()) ? 'E' : 'W'; loadPv(pTab); }
   let pnl = '';
   if (panel === 'WE') { if (!pv[pTab]) loadPv(pTab); pnl = panelHtml(pTab, 'Your estimate for ' + (pTab === 'W' ? 'West' : 'East'), 'Done', true); }
   const mshow = `<div class="mshow"><button class="sb" data-a="showW">${faceUp.W ? 'Hide' : 'Show'} West</button><button class="sb" data-a="showE">${faceUp.E ? 'Hide' : 'Show'} East</button></div>`;
-  const trickRow = `<div class="mid" style="min-height:${midH}px;grid-template-columns:${sw}px 1fr ${sw}px"><div><div class="lbl">West</div><div class="hand v">${handHtml('W')}</div></div>
+  const trickRow = `<div class="mid" style="grid-template-columns:${sw}px 1fr ${sw}px"><div><div class="lbl">West</div><div class="hand v">${handHtml('W')}</div></div>
  <div class="mtrick" style="position:relative">${mshow}${DIRS.map((x) => E.shown[x] ? faceHtml(E.shown[x], '', `style="${trickPos(x)};width:${tw}px;height:${th}px;--k:${tw}px"`, true) : '').join('')}</div>
  <div><div class="lbl" style="text-align:right">East</div><div class="hand v" style="align-items:flex-end">${handHtml('E')}</div></div></div>`;
   // A revealed hand takes the place of the trick row: on a phone the two side columns are too narrow for
   // readable cards, so the hand is drawn full width, one suit per line, with the same buttons to hide it.
   const revRow = `<div class="mrev">${mshow}${faceUp.W ? `<div><div class="rlbl">West</div><div class="rev">${revHandHtml('W')}</div></div>` : ''}${faceUp.E ? `<div><div class="rlbl">East</div><div class="rev">${revHandHtml('E')}</div></div>` : ''}</div>`;
   const mid = `<div class="we"><button class="chipb${needEst() ? ' need' : ''}" data-a="pwe" data-d="W">West: <b>${esc(E.est.W.count || '-')}</b> pts · <b>${esc(E.est.W.pattern || '-')}</b> ✎</button><button class="chipb${needEst() ? ' need' : ''}" data-a="pwe" data-d="E">East: <b>${esc(E.est.E.count || '-')}</b> pts · <b>${esc(E.est.E.pattern || '-')}</b> ✎</button></div>${(faceUp.W || faceUp.E) ? revRow : trickRow}`;
-  return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody${pnl ? '' : ' hasmid'}">${pnl ? '' : `<div id="hint" class="mhint">${mhint()}</div>`}<div id="msg" class="mmsg"></div>${pnl || mid}</div>${south}${bottom}</div>`;
+  return `<div class="m" ${handsFor}>${topbar}${north}<div class="mbody${pnl ? ' pan' : ' hasmid'}">${pnl ? '' : `<div id="hint" class="mhint">${mhint()}</div>`}<div id="msg" class="mmsg"></div>${pnl || mid}</div>${south}${bottom}</div>`;
 }
 let pendingFocus = null;
 function render() {
@@ -324,10 +372,46 @@ function render() {
   if (pendingFocus) { const el = document.getElementById(pendingFocus); pendingFocus = null; if (el) el.focus({ preventScroll: true }); } else if (focus) { const el = document.getElementById(focus); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(sel, sel); } catch {} } }
   const newBody = document.querySelector('.mbody');
   if (newBody && bodyScroll) { newBody.scrollTop = bodyScroll; requestAnimationFrame(() => { const b = document.querySelector('.mbody'); if (b) b.scrollTop = bodyScroll; }); }
+  if (isM()) { fitMobile(); requestAnimationFrame(fitMobile); }
   paintMsg();
 }
 // An error must not look like "nothing happened": it stays on screen until the next tap.
 // A message must survive a re-render (the whole screen is rebuilt on every tap).
+// ---- move log (local to the device, off unless switched on in Settings) ----
+const logOn = () => !!user && movelog.enabled(user);
+const cardTxt = (c) => `${c.rank}${SUIT_SYMBOL[c.suit]}`;
+const logAdd = (line) => { if (logOn()) movelog.add(user, line); };
+let estSeen = {}; logTrick = 0;
+function logDeal(tag) {
+  if (!logOn() || !E.initHands) return;
+  const st = Object.entries(E.settings || {}).filter(([, v]) => v).map(([k]) => k).join(',');
+  const header = `#BGC-LOG 1 v4.0.11 ${new Date().toISOString()} user=${user} settings=${st || '-'}`;
+  const hands = DIRS.map((d) => `${d}=${(E.initHands[d] || []).map(cardTxt).join(' ')}`).join(' | ');
+  movelog.begin(user, header, `${tag} ${hands}`);
+}
+function logEst() {
+  if (!logOn()) return;
+  const t = E.tricksPlayed + 1;
+  for (const d of ['W', 'E']) {
+    const c = E.est[d].count, q = E.est[d].pattern;
+    if (!c && !q) continue;
+    const v = `${c}|${q}`;
+    if (estSeen[t + d] === v) continue;
+    estSeen[t + d] = v;
+    logAdd(`T${t} EST ${d} ${c || '-'} ${q || '-'}`);
+  }
+}
+let logTrick = 0;   // the log's own trick number: 1 for the first trick, whatever the engine is doing
+function logPlays(r, before) {
+  if (!logOn() || !r || !r.ok) return;
+  const t = logTrick + 1;
+  for (const [d, c] of (r.log || [])) logAdd(`T${t} PLAY ${d} ${cardTxt(c)}`);
+  if (r.trick) {
+    const win = before && E.nsScore > before.ns ? 'NS' : before && E.ewScore > before.ew ? 'EW' : '?';
+    logAdd(`T${t} TRICK ${win} (NS ${E.nsScore} / EW ${E.ewScore})`);
+    logTrick++;
+  }
+}
 let msgText = '', msgHtml = '';
 // A message that stays on screen carries its own close button, so the player can clear it after
 // reading without touching anything else. Closing changes no game state; the same action brings it back.
@@ -351,30 +435,49 @@ function syncEst() { for (const d of DIRS) { const c = $('#c' + d), p = $('#p' +
 function startGame() {
   clearTimeout(timer); try { E.newDeal(); } catch { return msg('No deal found for these settings. Open the settings (gear) and change them.'); } started = true; E.estimatesLocked = false; E.southOk = false;
   faceUp = { S: true, N: false, W: false, E: false }; enabled = { S: true, N: false, W: false, E: false };
-  contractText = 'Contract'; matchPct = 0; loaded = false; pendingFocus = null; pv = {}; panel = null; pickSuit = null; weDone = false; render();
+  contractText = 'Contract'; matchPct = 0; loaded = false; pendingFocus = null; pv = {}; panel = null; pickSuit = null; weDone = false; estSeen = {}; logTrick = 0; logDeal('DEAL'); render();
 }
 function loadGame() {
-  const r = E.loadDeal(data.saved, card); if (!r.ok) return msg(r.error); pv = {}; panel = null; pickSuit = null; weDone = false;
+  const r = E.loadDeal(data.saved, card); if (!r.ok) return msg(r.error); pv = {}; panel = null; pickSuit = null; weDone = false; estSeen = {}; logTrick = 0; logDeal('DEAL-LOAD');
   started = true; E.estimatesLocked = false; E.southOk = false;
   faceUp = { S: true, N: false, W: false, E: false }; enabled = { S: true, N: false, W: false, E: false }; render();
 }
 function afterPlay(r) {
   weDone = false;
-  sound.currentTime = 0; sound.play().catch(() => {});
   if (r.trick) { matchPct = E.match; timer = setTimeout(endTrick, 3000); }
   render();
 }
 function endTrick() {
   const c = E.clearTable();
   if (c.finished) { render(); return finish(); }
-  if (c.computerLead) afterPlay(c.computerLead); else render();
+  if (c.computerLead) { const before = { ns: E.nsScore, ew: E.ewScore, tricks: E.tricksPlayed }; logPlays(c.computerLead, before); afterPlay(c.computerLead); } else render();
+}
+let overHtml = '';
+function gameOverHtml() { return overHtml; }
+function tricksHtml() {
+  const h = E.trickHistory || [];
+  if (!h.length) return '<h3>Tricks played</h3><p>No trick has been played yet.</p><button class="btn" data-a="gameover">Back to result</button>';
+  const row = (t) => {
+    const c = (d) => t.cards[d] ? `${t.cards[d].rank}${SUIT_SYMBOL[t.cards[d].suit]}` : '-';
+    const red = (d) => t.cards[d] && (t.cards[d].suit === 'H' || t.cards[d].suit === 'D') ? ' red' : '';
+    const win = t.winner === 'N' || t.winner === 'S' ? 'NS' : 'EW';
+    return `<div class="trow"><b>${t.n}</b>`
+      + ['W', 'N', 'E', 'S'].map((d) => `<span class="tc${red(d)}">${c(d)}</span>`).join('')
+      + `<i class="tw ${win === 'NS' ? 'ns' : 'ew'}">${win}</i></div>`;
+  };
+  return `<h3>Tricks played</h3>
+<div class="thead"><b>Trick</b><span>West</span><span>North</span><span>East</span><span>South</span><i>Won</i></div>
+<div class="tlist">${h.map(row).join('')}</div>
+<div class="logbtns" style="margin:8px 0 0 0"><button class="btn2" data-a="gameover">Back to result</button></div>`;
 }
 function finish() {
   const r = E.result();
+  logAdd(`END contract=${E.contract}${E.trump} made=${r.made} NS=${E.nsScore} EW=${E.ewScore} points=${r.total} estimate=${r.score}%`);
   const line = `${new Date().toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: false }).replace(',', '')},${r.score}`;
   data.history = [...(data.history || []), line].slice(-51);
   if (user) store.save(user, data);
-  modal(`<h3>Game Over</h3><img class="big" src="${IMG[r.made ? 'trophy' : 'reward']}" alt=""><p>Estimation Score: ${r.score}%\n${r.label}\nPoints: ${r.total}\nNS tricks: ${E.nsScore}  EW tricks: ${E.ewScore}</p>`);
+  overHtml = `<h3>Game Over</h3><img class="big" src="${IMG[r.made ? 'trophy' : 'reward']}" alt=""><p>Estimation Score: ${r.score}%\n${r.label}\nPoints: ${r.total}\nNS tricks: ${E.nsScore}  EW tricks: ${E.ewScore}</p><div class="logbtns" style="margin:8px 0 0 0"><button class="btn2" data-a="tricks">Tricks played</button></div>`;
+  modal(overHtml);
 }
 // ContractWindow: the same four columns (South, West, North, East) and up to three bids each. With a
 // competitive setting on, the defenders' 1/2/3/4/X is shown in the auction the way the original shows it.
@@ -388,6 +491,7 @@ function auction() {
     const dl = Number(de.level);
     cells.E[0] = { t: 'bid', level: de.level, suit: de.suit };
     cells.S[0] = { t: '' };
+    cells.N[0] = { t: '' };
     cells.S[1] = { t: 'bid', level: de.level, suit: cs };
     if (dl < 4) {
       if (rank[de.suit] >= rank[cs]) {
@@ -408,10 +512,27 @@ function auction() {
     cells.W[0] = { t: 'bid', level: dw.level, suit: dw.level === 'X' ? null : dw.suit };
     cells.E[1] = { t: '' }; cells.N[1] = { t: '' };
   }
-  const td = (c) => c.t === 'bid' ? `${c.level}${c.suit ? SUIT_SYMBOL[c.suit] : ''}` : (c.t === 'pass' ? 'Pass' : '');
+  // A call is made once. The table used to keep the boxes it starts with as Pass, so after 4H it showed
+  // six passes and a last row with North and East passing while South and West were empty. Each player's
+  // calls are read in the order he made them, the auction is followed from the dealer's seat, and it stops
+  // at the third pass after the last bid: what is left over was never a call, so it is not drawn.
+  const dealer = de.level ? 'E' : 'S';
   const order = ['S', 'W', 'N', 'E'];
+  const from = order.indexOf(dealer);
+  const read = order.slice(from).concat(order.slice(0, from));
+  const mine = {};
+  for (const d of order) mine[d] = cells[d].filter((c) => c.t);
+  const seq = [];
+  for (let k = 0; k < 3; k++) for (const d of read) if (mine[d][k]) seq.push({ d, c: mine[d][k] });
+  let lastBid = -1;
+  seq.forEach((x, k) => { if (x.c.t === 'bid') lastBid = k; });
+  const end = lastBid < 0 ? 0 : Math.min(seq.length, lastBid + 4);
+  for (const d of order) mine[d] = [];
+  for (const x of seq.slice(0, end)) mine[x.d].push(x.c);
+  const td = (c) => c.t === 'bid' ? `${c.level}${c.suit ? symHtml(c.suit) : ''}` : 'Pass';
   const head = `<tr>${order.map((d) => `<th>${DIR_NAME[d]}</th>`).join('')}</tr>`;
-  const rows = [0, 1, 2].map((i) => `<tr>${order.map((d) => `<td>${td(cells[d][i])}</td>`).join('')}</tr>`).join('');
+  const rounds = [0, 1, 2].filter((i) => order.some((d) => mine[d][i]));
+  const rows = rounds.map((i) => `<tr>${order.map((d) => `<td>${mine[d][i] ? td(mine[d][i]) : ''}</td>`).join('')}</tr>`).join('');
   modal(`<h3>Contract</h3><table class="au">${head}${rows}</table>`);
 }
 // SettingWindow.xaml, column by column and in the same order. The C# spells some of them "Compettive"/"Gramd";
@@ -436,7 +557,27 @@ const OPTS = [...OPTS_L, ...OPTS_R];
 const GAME_KEYS = ['majorGame', 'minorGame', 'compettitve', 'slameGame', 'grandSlameGame', 'compettitveWeakTwo', 'compettitveWeakThree', 'compettitveWeakFour', 'compettitveDouble'];
 function settingsHtml(err) {
   const col = (list) => `<div class="optcol">${list.map(([k, t]) => `<label class="opt"><input type="checkbox" data-a="opt" data-k="${k}" ${E.settings[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>`;
-  return `<h3>Settings</h3><div class="opts">${col(OPTS_L)}${col(OPTS_R)}</div>${err ? `<p class="opterr">${err}</p>` : ''}<p style="font-weight:normal;font-size:13px">Applies from the next deal.</p>`;
+  const on = !!user && movelog.enabled(user);
+  const st = movelog.stats(user);
+  const note = movelog.available()
+    ? 'Kept only on this phone or computer, never in the cloud.'
+    : 'This page cannot keep the log after the tab closes - it is kept until you close it. The app keeps it on the device.';
+  const logrow = `<div class="logrow">
+ <label class="logopt"><input type="checkbox" data-a="logopt" ${on ? 'checked' : ''}> Save a move log on this device</label>
+ <div class="logsub">${note} Off by default. Keeps the newest 2,000 lines (about 200 KB); older lines drop off first.</div>
+ <div class="logbtns"><button class="btn2" data-a="logexport">Send log file</button><button class="btn2 ghost" data-a="logclear">Clear log</button></div>
+ <div class="logmeta">Log: ${st.lines} ${st.lines === 1 ? 'line' : 'lines'} · ${kb(st.bytes)}</div></div>`;
+  return `<h3>Settings</h3><div class="opts">${col(OPTS_L)}${col(OPTS_R)}</div>${err ? `<p class="opterr">${err}</p>` : ''}<p style="font-weight:normal;font-size:13px">Applies from the next deal.</p>${logrow}`;
+}
+const kb = (n) => (n < 1024 ? 'under 1 KB' : `${Math.round(n / 1024)} KB`);
+function logHtml() {
+  const st = movelog.stats(user);
+  const note = movelog.available()
+    ? 'Kept on this device only, never in the cloud.'
+    : 'This page cannot keep the log after the tab closes - the app keeps it on the device.';
+  return `<h3>Move log</h3><p style="font-size:12px">${note}<br>${st.lines} lines · ${kb(st.bytes)}</p>
+<textarea id="logtext" readonly style="width:100%;height:190px;font:11px monospace;box-sizing:border-box">${esc(movelog.text(user) || '(empty)')}</textarea>
+<div class="logbtns" style="margin-top:8px"><button class="btn2" data-a="logdl">Download file</button><button class="btn2 ghost" data-a="logcopy">Copy</button></div>`;
 }
 function toggleOpt(k, on) {
   const n = { ...E.settings, [k]: on };
@@ -466,8 +607,9 @@ const panelSeat = () => (!E.southOk ? 'S' : !E.estimatesLocked ? 'N' : pTab);
 function doNextS() { savePv('S'); const v = E.validateCountPattern('S'); if (!v.ok) return msgH(whyBlocked('S'), true); E.southOk = true; faceUp.N = true; enabled.S = false; enabled.N = true; pendingFocus = 'cN'; loadPv('N'); render(); }
 function doNextN() {
   savePv('N'); const v = E.validateCountPattern('N'); if (!v.ok) return msgH(whyBlocked('N'), true);
-  E.estimatesLocked = true; enabled.N = false; enabled.W = enabled.E = true; contractText = `${E.contract}${SUIT_SYMBOL[E.trump]}`;
-  pv = {}; panel = 'WE'; pTab = 'W'; const r = E.playRound('W'); return afterPlay(r);
+  E.estimatesLocked = true; enabled.N = false; enabled.W = enabled.E = true; contractText = `${E.contract}${symHtml(E.trump)}`;
+  pv = {}; panel = 'WE'; pTab = 'W'; const before = { ns: E.nsScore, ew: E.ewScore, tricks: E.tricksPlayed }; logEst();
+  const r = E.playRound('W'); logPlays(r, before); return afterPlay(r);
 }
 document.addEventListener('input', () => { syncEst(); const h = $('#hint'); if (h) h.innerHTML = hintText(); });
 document.addEventListener('click', async (ev) => {
@@ -476,11 +618,24 @@ document.addEventListener('click', async (ev) => {
   if (!t) return;
   msgText = ''; msgHtml = ''; const mo = $('#msg'); if (mo) { mo.style.display = 'none'; clearTimeout(msg.t); }
   syncEst();
-  if (t.dataset.open) { pickSuit = t.dataset.s; return render(); }
+  if (t.dataset.open) {
+    // While the estimate panel is open the card cannot be played anyway, and the two open together are
+    // taller than the phone screen: say what is still wrong with the numbers and leave the panel up.
+    if (panel === 'WE' && needEst()) { msgH(esc(whyEst()), true); return render(); }
+    if (panel === 'WE') savePv(pTab);
+    pickSuit = t.dataset.s; panel = null; return render();
+  }
   if (t.dataset.play) {
-    if (isM() && needEst()) { panel = 'WE'; pTab = 'W'; loadPv(pTab); msg('Set West and East first: tap the two buttons, then Done. Then play the card.', true); return render(); }
+    if (isM() && needEst()) {
+      // Refused because a number is missing or wrong: say which one, on the seat that needs it,
+      // instead of a general instruction that leaves the player guessing what to fix.
+      const why = whyEst(); pickSuit = null; panel = 'WE'; pTab = /^East/i.test(why) ? 'E' : 'W'; loadPv(pTab); msgH(esc(why), true); return render();
+    }
+    const before = { ns: E.nsScore, ew: E.ewScore, tricks: E.tricksPlayed };
+    logEst();
     const r = E.playRound(t.dataset.play, +t.dataset.i);
     if (!r.ok) return msg(r.error, true);
+    logPlays(r, before);
     pickSuit = null;
     for (const d of ['N', 'S']) enabled[d] = false; return afterPlay(r);
   }
@@ -499,7 +654,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'pick') { pickSuit = pickSuit === t.dataset.s ? null : t.dataset.s; return render(); }
   if (a === 'pickclose') { pickSuit = null; return render(); }
   if (a === 'msgclose') { msgText = ''; msgHtml = ''; clearTimeout(msg.t); paintMsg(); return; }
-  if (a === 'pok') { const d = panelSeat(); savePv(d); if (d === 'S') { const r = doNextS(); if (r !== undefined) return r; } else if (d === 'N') return doNextN(); else { if (isM() && !estOk()) return msgH(whyEst(), true); weDone = true; panel = null; return render(); } return; }
+  if (a === 'pok') { const d = panelSeat(); savePv(d); if (d === 'S') { const r = doNextS(); if (r !== undefined) return r; } else if (d === 'N') return doNextN(); else { if (isM() && !estOk()) { msgH(esc(whyEst()), true); return render(); } weDone = true; panel = null; return render(); } return; }
   // On a phone one revealed hand at a time: two readable hands side by side do not fit.
   // On a phone there is only room for one revealed opponent hand, so opening one closes the other.
   // On a desktop-width screen both can stay open.
@@ -510,9 +665,9 @@ document.addEventListener('click', async (ev) => {
   if (a === 'save') { data.saved = E.initHands; if (user) await store.save(user, data); return msg(user ? 'Game saved.' : 'Set a user name first (Help > User name).'); }
   if (a === 'load') return loadGame();
   if (a === 'user') { await ensureUser(true); return render(); }
-  if (a === 'version') return modal('<h3>Version</h3>4.0.1');
+  if (a === 'version') return modal('<h3>Version</h3>4.0.11');
   // A new version starts with an empty release note: the notes of earlier versions are not carried over.
-  if (a === 'notes') return modal('<h3>Release Note</h3>');
+  if (a === 'notes') return modal('<h3>Release Note</h3>1. No sound: the app plays no card sound at all.<br>2. Hearts and diamonds are red everywhere, including the contract chip on the top bar.<br>3. The estimate line does not show what East and West hold before they are filled in; when the numbers are wrong it says what is wrong, not the answer.<br>4. Phone layout: every screen fills the height of the phone - all thirteen cards in the West and East hands, the tabs and controls clear of the dummy, the footer at the bottom.<br>5. In the browser, the app keeps a strip at the bottom free so the floating browser bar does not cover the last row.<br>6. Last Trick is on the top bar from the first finished trick, with the score under it.');
   if (a === 'helpwin') return modal(`<h3>Bridge Game Coach Help</h3><ol class="hlp">
 <li>Tap <b>Start</b> (top right) to deal a hand.</li>
 <li>Tap <b>Contract</b> to see the bidding. You play South, North is the dummy.</li>
@@ -526,6 +681,26 @@ document.addEventListener('click', async (ev) => {
 </ol>`);
   if (a === 'reg') return modal(`<h3>Registration</h3>Thank you for choosing Bridge Game Coach! We are excited to have you on board and look forward to providing you with a seamless and rewarding experience.\n\nTo complete your registration , please send a mail to: <a href="mailto:BridgeTrainerGame@gmail.com" target="_blank" rel="noopener">BridgeTrainerGame@gmail.com</a>\n\nIf you have any questions or encounter any issues during the registration process,please don't hesitate to reach out. We are here to assist you and ensure a smooth onboarding experience.\n\nOnce again, welcome to Bridge Game Coach! We are excited to have you as part of our community and look forward to serving you.\n\nTutorial Video Mastering Bridge Game Coach Made Easy!\n<a href="https://www.youtube.com/watch?v=TbiOugnota8" target="_blank" rel="noopener">https://www.youtube.com/watch?v=TbiOugnota8</a>\n\nBest regards,\nAvi Berger`);
   if (a === 'mail') return modal('<h3>Send Mail</h3>Report a bug: <a href="mailto:BridgeTrainerGame@gmail.com?subject=Bridge Game Coach bug report" target="_blank">BridgeTrainerGame@gmail.com</a>');
+  if (a === 'tricks') return modal(tricksHtml());
+  if (a === 'gameover') return modal(overHtml || '<h3>Game Over</h3>');
+  if (a === 'logopt') { movelog.setEnabled(user, t.checked); return modal(settingsHtml()); }
+  if (a === 'logclear') { movelog.clear(user); return modal(settingsHtml()); }
+  if (a === 'logexport') return modal(logHtml());
+  if (a === 'logdl') {
+    try {
+      const blob = new Blob([movelog.text(user) || ''], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = `bridge-game-coach-log-${new Date().toISOString().slice(0, 10)}.txt`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return msg('Log file sent to your downloads.');
+    } catch (e) { return msg('This page would not save the file. Use Copy and paste it.'); }
+  }
+  if (a === 'logcopy') {
+    try { await navigator.clipboard.writeText(movelog.text(user) || ''); return msg('Log copied.'); }
+    catch (e) { const ta = document.getElementById('logtext'); if (ta) { ta.focus(); ta.select(); } return msg('Log selected - copy it from here.'); }
+  }
   if (a === 'settings') return modal(settingsHtml());
   if (a === 'perf') {
     // Performance history: the same green line as before, now with a 0-100 scale, the score written over every
@@ -544,7 +719,18 @@ document.addEventListener('click', async (ev) => {
     const dots = pts.map((v, i) => `<circle cx="${px(i)}" cy="${py(v)}" r="${narrow ? 3 : 3.5}" fill="#1e7a2a"/>`).join('');
     const vals = pts.map((v, i) => (i % step === 0 || i === n - 1) ? `<text x="${px(i)}" y="${py(v) - 7}" text-anchor="middle" font-family="Arial" font-size="${fs}" font-weight="bold" fill="#0b3d0f">${Math.round(v)}%</text>` : '').join('');
     const games = pts.map((v, i) => (i % step === 0 || i === n - 1) ? `<text x="${px(i)}" y="${H - mB + fs + 6}" text-anchor="middle" font-family="Arial" font-size="${fs - 1}" font-weight="bold" fill="#14561c">${i + 1}</text>` : '').join('');
-    return modal(`<h3>Performance History</h3><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#eee;max-width:100%">${grid}${line}${dots}${vals}${games}</svg><br>Last ${n} games, estimation score %`);
+    return modal(`<h3>Performance History</h3><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#eee;max-width:100%">${grid}${line}${dots}${vals}${games}</svg><br>Last ${n} ${n === 1 ? 'game' : 'games'}, estimation score %<div class="logbtns" style="margin:8px 0 0 0"><button class="btn2" data-a="perfclear">Clear history</button></div>`);
+  }
+  // A point in the graph that is not his cannot be taken out one by one - there is no list to point at -
+  // so the whole graph can be cleared, behind a question that says how many games go.
+  if (a === 'perfclear') {
+    const n = (data.history || []).length;
+    return modal(`<h3>Clear history</h3><p>Remove all ${n} ${n === 1 ? 'game' : 'games'} from the graph? This cannot be undone.</p><p><button class="btn" data-a="perfclear2">Clear</button></p>`);
+  }
+  if (a === 'perfclear2') {
+    data.history = [];
+    if (user) await store.save(user, data);
+    return modal('<h3>Performance History</h3>No games yet.');
   }
 });
 render(); ensureUser().then(render);
@@ -556,7 +742,7 @@ let turned = null; // null = automatic, true/false = user choice
 function fit() {
   const app = document.getElementById('app'); if (!app) return;
   const wrap = app.parentElement;
-  if (isM()) { Object.assign(app.style, { position: 'static', width: '100%', height: 'auto', transform: 'none', left: '0', top: '0', zoom: '1' }); wrap.style.height = '100%'; wrap.style.paddingTop = '0px'; wrap.style.paddingBottom = '0px'; const b = document.getElementById('fitbar'); if (b) b.style.display = 'none'; if (!app.querySelector('.m')) render(); return; }
+  if (isM()) { document.body.classList.toggle('hosted', window.self !== window.top); Object.assign(app.style, { position: 'static', width: '100%', height: 'auto', transform: 'none', left: '0', top: '0', zoom: '1' }); wrap.style.height = '100%'; wrap.style.paddingTop = '0px'; wrap.style.paddingBottom = '0px'; const b = document.getElementById('fitbar'); if (b) b.style.display = 'none'; if (!app.querySelector('.m')) render(); return; }
   if (app.querySelector('.m')) { Object.assign(app.style, { width: '', height: '' }); render(); } const w = wrap.clientWidth || window.innerWidth;
   const small = Math.min(screen.width, screen.height);
   const portrait = w <= small * 1.1 && w < 700;
@@ -578,7 +764,7 @@ function fit() {
     Object.assign(app.style, { zoom: '1', position: 'absolute', left: left + 'px', top: pad + 'px', margin: '0', transformOrigin: '0 0', transform: `scale(${s})` });
   }
 }
-window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 200));
+window.addEventListener('resize', () => { fit(); if (isM()) fitMobile(); }); window.addEventListener('orientationchange', () => setTimeout(() => { fit(); if (isM()) fitMobile(); }, 200));
 fit(); setTimeout(fit, 300);
 
 // iOS: lock zoom/width, Enter key flow, keep the active input above the keyboard.

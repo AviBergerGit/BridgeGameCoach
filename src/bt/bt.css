@@ -14,6 +14,7 @@
 .cf{position:relative;display:block;background:#fff;border:1px solid #111;border-radius:4px;overflow:hidden;--k:46px;font-family:Arial,Helvetica,sans-serif;font-weight:700;line-height:1}
 .cf.blk{border-color:#111;color:#111}
 .cf.red{border-color:#c62828;color:#c62828}
+.rsym.red{color:#c62828}
 .cf .rk{position:absolute;left:calc(var(--k) * .065);top:calc(var(--k) * .022);font-size:calc(var(--k) * .37);letter-spacing:-.03em}
 .cf .st{position:absolute;left:calc(var(--k) * .065);top:calc(var(--k) * .4);font-size:calc(var(--k) * .326)}
 .cf .rk2{position:absolute;right:calc(var(--k) * .065);bottom:calc(var(--k) * .28);font-size:calc(var(--k) * .304)}
@@ -45,6 +46,8 @@
 #modal a{color:#3d0a8c;font-weight:700;text-decoration:underline;text-underline-offset:2px;background:rgba(255,255,255,.72);border-radius:4px;padding:1px 5px;word-break:break-word}
 .mstrip{width:190px;margin:3px auto 0;padding:6px;font-size:14px;color:#111;background:#eee;border-radius:2px;box-sizing:border-box}
 table.au{border-collapse:collapse;margin-top:8px}table.au td,table.au th{border:1px solid #333;padding:6px 16px;text-align:center}
+/* Narrow screens: the four columns shrink to the width there is, instead of running past the box. */
+@media (max-width:400px){table.au{width:100%;table-layout:fixed}table.au td,table.au th{padding:6px 4px;overflow:hidden}}
 .pos .info{white-space:normal}.ctr .info{white-space:nowrap}
 .bt-wrap{background:#1e7a2a;overflow-x:auto}
 body{background:#1e7a2a!important}
@@ -82,16 +85,22 @@ body{background:#1e7a2a!important}
 .m .hand.v .cf{width:var(--sw);height:calc(var(--sw) * 1.478);margin-right:0;margin-bottom:calc(var(--sw) * -1.478 + var(--vs));--k:var(--sw)}
 .m .hand img.play:hover,.m .hand .cf.play:hover{transform:none}
 .m .hand{padding-right:calc(var(--cw) - var(--step))}.m .hand.v{padding-right:0;padding-bottom:calc(var(--sw) * 1.478 - var(--vs))}
+/* The hand row can never be wider than the box it sits in: the cards give up width instead of running past
+   the edge, so the last card keeps its border and its margin whatever the width worked out to be. */
+.m .ctr2{min-width:0;max-width:100%}
+.m .ctr2 .hand{min-width:0;max-width:100%;box-sizing:border-box}
+.m .hand .cf,.m .hand img{flex:0 1 auto;min-width:0}
 .m .ctr2 .hand{padding-left:0}
 .mhint{position:static!important;width:auto!important;margin:6px 0;font-size:14px}
 .mmsg{position:relative!important;left:auto!important;right:auto!important;top:auto!important;transform:none!important;margin:4px auto;max-width:100%;width:auto!important}
-.mid{display:grid;column-gap:4px;margin:2px 0}
+.mid{display:grid;column-gap:4px;margin:2px 0;min-height:var(--midh,0)}
 .mtrick img,.mtrick .cf{position:absolute;height:auto;border-radius:5px}
 .we{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 8px}.we .info{white-space:normal;display:block;margin-top:0}.we .info input{max-width:100%}
 .m .info{white-space:normal}.m .ctr2 .info{white-space:nowrap}
 .mm{font-size:13px;padding:6px 8px;color:#111;background:#eee;min-width:104px;text-align:center;border-radius:2px;box-sizing:border-box}
 .m .lbl{font-size:14px;margin:6px 0 3px}
-.mrow{gap:4px}.mrow .btn{padding:7px 6px;font-size:13px}.mrow .btn.sc{padding:3px 6px;font-size:12px;line-height:1.15}.mrow .btn.sc small{display:block;font-size:10px;font-weight:normal;opacity:.9}
+.mrow{gap:4px}.mrow .btn{padding:7px 6px;font-size:13px}
+.m>.mrow.top{gap:3px}.m>.mrow.top .btn{padding:6px 5px}.m>.mrow.top .btn.sc{padding:3px 5px}.mrow .btn.sc{padding:3px 6px;font-size:12px;line-height:1.15}.mrow .btn.sc small{display:block;font-size:10px;font-weight:normal;opacity:.9}
 .m{overflow:hidden}
 
 html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
@@ -105,23 +114,23 @@ html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
 .m .fl{display:inline-flex;align-items:center;gap:3px;font-size:13px}
 .m .info{padding:3px 6px;margin-top:3px;border-radius:6px}
 .m .info input{padding:2px 4px;font-size:16px}
-.m .lbl{margin:3px 0 2px}.m .lbl .sb{margin:0 3px;padding:3px 8px}
-.mhint{font-size:13px;line-height:1.25;margin:4px 0!important;padding:4px 8px!important}
+.m .lbl{margin:2px 0 1px}.m .lbl .sb{margin:0 3px;padding:3px 8px}
+.mhint{font-size:13px;line-height:1.2;margin:2px 0!important;padding:3px 8px!important}
 .mrow .btn{padding:6px 8px}
 .mshow{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:4px}.mshow .sb{margin:0;padding:6px 8px;font-size:12px}
 
-.welcome{margin:40px 8px 0;background:rgba(0,0,0,.28);border-radius:14px;padding:20px 16px;text-align:center}.welcome h2{margin:0 0 6px;font-size:24px}.welcome p{font-weight:normal;margin:6px 0}
+.welcome{margin:6px 8px 0;background:rgba(0,0,0,.28);border-radius:14px;padding:16px 14px;text-align:center}.welcome h2{margin:0 0 6px;font-size:24px}.welcome p{font-weight:normal;margin:6px 0}
 .step{display:flex;gap:10px;text-align:left;margin:8px 0;font-weight:normal}.step b{background:#ffd23f;color:#111;border-radius:50%;width:24px;height:24px;flex:none;text-align:center;line-height:24px}
 .bigbtn{display:block;width:100%;background:#ffd23f;color:#111;border:0;border-radius:12px;padding:16px;font:bold 20px Arial;margin-top:16px}
 .hist{margin-top:14px;font-size:12px}.bar{display:inline-block;width:14px;background:#9be29b;margin:0 2px;vertical-align:bottom;border-radius:2px}
-.sheet{margin:6px 4px;background:rgba(0,0,0,.35);border-radius:12px;padding:8px 10px;text-align:left}.sheet h3{margin:0 0 6px;font-size:14px;text-align:center}
-.sheet .row{display:flex;align-items:center;justify-content:space-between;margin:6px 0}.st{display:flex;align-items:center;gap:6px}.st button{width:42px;height:40px;border-radius:8px;border:0;background:#eee;color:#222;font:bold 22px Arial}.st span{display:inline-block;min-width:36px;text-align:center;font-size:22px;background:#fff;color:#111;border-radius:6px;padding:5px 0}
-.suits{display:flex;justify-content:space-between;gap:6px}.sx{text-align:center;flex:1}.sx .l{font-size:20px}.sx button{display:block;width:100%;height:34px;border:0;border-radius:6px;background:#eee;color:#222;font:bold 18px Arial;margin:3px 0}.sx span{display:block;background:#fff;color:#111;border-radius:6px;padding:4px;font-size:20px}
-.ok{display:flex;gap:8px;margin-top:8px}.ok div{flex:1;padding:10px;border-radius:8px;background:rgba(255,255,255,.12);text-align:center}.ok button{flex:1;border:0;border-radius:8px;background:#ffd23f;color:#111;font:bold 17px Arial;padding:10px}
+.sheet{margin:6px 4px;background:rgba(0,0,0,.35);border-radius:12px;padding:5px 10px;text-align:left}.sheet h3{margin:0 0 2px;font-size:14px;text-align:center}
+.sheet .row{display:flex;align-items:center;justify-content:space-between;margin:3px 0}.st{display:flex;align-items:center;gap:6px}.st button{width:42px;height:40px;border-radius:8px;border:0;background:#eee;color:#222;font:bold 22px Arial}.st span{display:inline-block;min-width:36px;text-align:center;font-size:22px;background:#fff;color:#111;border-radius:6px;padding:5px 0}
+.suits{display:flex;justify-content:space-between;gap:6px}.sx{text-align:center;flex:1}.sx .l{font-size:20px}.sx button{display:block;width:100%;height:31px;border:0;border-radius:6px;background:#eee;color:#222;font:bold 18px Arial;margin:2px 0}.sx span{display:block;background:#fff;color:#111;border-radius:6px;padding:2px;font-size:19px}
+.ok{display:flex;gap:8px;margin-top:6px}.ok div{flex:1;padding:7px;border-radius:8px;background:rgba(255,255,255,.12);text-align:center}.ok button{flex:1;border:0;border-radius:8px;background:#ffd23f;color:#111;font:bold 17px Arial;padding:7px}
 .tabs{display:flex;gap:6px;margin-bottom:4px}.tabs button{flex:1;padding:7px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font:bold 14px Arial}.tabs button.on{background:#ffd23f;color:#111}
 .mt{text-align:center;margin:2px 0}.mt img{width:34px;margin:0 2px;border-radius:3px}
-.chip{display:inline-block;background:rgba(0,0,0,.28);border-radius:8px;padding:3px 10px;margin-top:3px;font-size:13px}
-.we{display:flex!important;gap:6px}.chipb{flex:1;border:0;border-radius:8px;background:rgba(0,0,0,.35);color:#fff;padding:9px 4px;font:13px Arial;font-weight:bold}
+.chip{display:inline-block;background:rgba(0,0,0,.28);border-radius:8px;padding:2px 10px;margin-top:1px;font-size:13px}
+.we{display:flex!important;gap:6px}.chipb{flex:1;border:0;border-radius:8px;background:rgba(0,0,0,.35);color:#fff;padding:6px 4px;font:13px Arial;font-weight:bold}
 .m .hand.v{margin-top:0}
 .opts{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 28px;margin:10px 0}.optcol{display:flex;flex-direction:column;gap:10px;flex:1 1 260px;min-width:240px}.opterr{color:#7a1f1f;font-weight:normal;margin:6px 0 0}.opt{display:flex;gap:10px;align-items:flex-start;font-weight:normal;font-size:15px}.opt input{width:22px;height:22px;flex:none;margin:0}
 
@@ -132,8 +141,27 @@ html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
 
 /* Phone: fill the height the host frame gives us, so the page never scrolls the app under the host bar.
    46px top pad = the host's 62px bar minus the card's 24px top padding (38) plus clearance. */
-.m{height:100vh;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:46px 6px 6px}
-.mbody{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.m{height:100vh;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+/* 46px top pad only when the page is inside the host's iframe and its bar covers the top of the card;
+   the app on its own (the iPhone build, a browser) has no bar there and gives the height to the game. */
+/* In the browser page the app sits in a frame taller than the part of it the phone actually shows.
+   So it takes only the height its own content needs instead of filling that frame: no page scrolling
+   to reach the footer, and nothing hidden under the browser bar. */
+body.hosted .m{height:auto;min-height:0;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+/* Estimate panel (South, North, West/East): the dark sheet takes the height left between the dummy and
+   the South hand, so the tab row sits clear of the dummy's chip, the controls land at the bottom of the
+   free space and nothing is left as a band of empty green. Its content scrolls only if it cannot fit. */
+.mbody.pan{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding-top:8px}
+/* Welcome: the card starts at the top of the free height, right under the top bar, so nothing is pushed
+   down the screen and the whole card stays above the browser bar. */
+.mbody:not(.hasmid):not(.pan){display:flex;flex-direction:column;justify-content:flex-start}
+/* The sheet is only as tall as its own controls - no stretched panel and no band of green between the
+   suit rows and the Next bar - and it sits in the middle of the free height (auto margins, so on a
+   short screen they collapse and the panel is never pushed out of reach). */
+.mbody.pan>.sheet{flex:0 0 auto;display:flex;flex-direction:column;min-height:0;margin:auto 4px}
+.mbody.pan>.sheet>.tgt{margin-bottom:0}
+.mbody.pan>.sheet>.ok{margin-top:8px}
+.mbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 /* Play screen: the table is the play area, so it takes the height the frame gives us instead of leaving a band
    of empty green. Its content is the floor (min-height set inline from the card sizes). */
 .mbody.hasmid{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden}
@@ -186,3 +214,30 @@ html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
 .tgt .np{font-size:11px}
 .tgt .nnote{font-size:10.5px;line-height:1.25}
 .mhint .nl{font-size:13px}
+
+/* The page the app runs in sets its own base line-height (24px), which made every text block taller
+   inside the frame than in the app itself. These keep the app's own compact spacing either way. */
+html,body{line-height:1.15}
+.m .lbl,.sheet h3,.sx .l,.sx span,.chip,.ok,.m .row,.mrow .btn,.we .chipb{line-height:1.15}
+.welcome h2{line-height:1.1}
+.welcome p,.step{line-height:1.25}
+/* Settings: the move log row */
+.logrow{margin-top:10px;border-top:1px solid #9ecf9e;padding-top:8px}
+.logopt{display:flex;align-items:center;gap:6px;font-weight:bold;font-size:13px;color:#111}
+.logsub{font-size:11.5px;color:#2c4a2c;margin:4px 0 7px 20px;line-height:1.35}
+.logbtns{display:flex;gap:8px;margin-left:20px}
+.btn2{font:bold 13px Arial;padding:7px 12px;border:2px solid #1e7a2a;border-radius:8px;background:#ffd23f;color:#111;cursor:pointer}
+.btn2.ghost{background:#eee}
+.logmeta{font-size:11px;color:#3c5a3c;margin:7px 0 0 20px}
+/* End of hand: the tricks played */
+.thead,.trow{display:grid;grid-template-columns:34px 1fr 1fr 1fr 1fr 30px;gap:2px;align-items:center}
+.thead{font:bold 10px Arial;color:#14561c;border-bottom:1px solid #9ecf9e;padding-bottom:3px;margin-bottom:3px}
+.thead b,.trow b{font-size:11px}
+.thead i,.trow i{font-style:normal;text-align:right;font-size:10px;font-weight:bold}
+.tlist{max-height:300px;overflow:auto}
+.trow{font:12px Arial;padding:2px 0;border-bottom:1px dotted #bfe3bf}
+.trow .tc{white-space:nowrap}
+.trow .tc.red{color:#b3261e}
+.trow .tw{padding-left:5px;border-left:1px solid #d7ecd7}
+.trow .tw.ns{color:#14561c}
+.trow .tw.ew{color:#8a4b00}
